@@ -12,6 +12,7 @@
 #include "PostfixConverter.cpp"
 #include "RegexToNfaConverter.cpp"
 #include "utils/StringUtils.cpp"
+#include "NfaToDfaConverter.cpp"
 
 /**
  * @class LexicalParser
@@ -86,6 +87,18 @@ public:
             punctuations_);
 
         return converter.getCompleteNfa();
+    }
+
+    /**
+     * @brief Creates a minimal DFA from a given NFA
+     * @param nfa NFA from which the DFA is created
+     * @return Minimal DFA
+     */
+    DFA generateDfa(NFA nfa)
+    {
+        NfaToDfaConverter converter(nfa);
+
+        return converter.getMinimalDfa();
     }
 
 private:
