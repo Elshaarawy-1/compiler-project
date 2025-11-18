@@ -17,10 +17,6 @@ void testConcatenation()
 
     nfa1 % nfa2; // Concatenate: ab
 
-
-    std::cout << "States after concatenation: " << nfa1.getStateCount() << std::endl;
-    // Expected: 4 (2 from each NFA)
-
     std::cout << "NFA structure:" << std::endl;
     nfa1.print();
     
@@ -32,6 +28,14 @@ void testConcatenation()
 
     std::cout << "DFA structure:" << std::endl;
     dfa.print();
+
+    auto minimalDfa = converter.getMinimalDfa();
+    std::cout << "Minimal DFA: " << std::endl;
+    std::cout << "Minimal DFA States: " << minimalDfa.getStateCount() << std::endl;
+    // Expected: 3
+    
+    std::cout << "Minimal DFA structure:" << std::endl;
+    minimalDfa.print();
 }
 
 void testAlternation()
@@ -48,12 +52,6 @@ void testAlternation()
 
     nfa1 | nfa2; // Union: a|b
 
-    std::cout << "States after union: " << nfa1.getStateCount() << std::endl;
-    // Expected: 4
-
-    std::cout << "Start states: " << nfa1.getStartStates().size() << std::endl;
-    // Expected: 2
-
     std::cout << "NFA structure:" << std::endl;
     nfa1.print();
 
@@ -66,6 +64,14 @@ void testAlternation()
 
     std::cout << "DFA structure:" << std::endl;
     dfa.print();
+
+    auto minimalDfa = converter.getMinimalDfa();
+    std::cout << "Minimal DFA: " << std::endl;
+    std::cout << "Minimal DFA States: " << minimalDfa.getStateCount() << std::endl;
+    // Expected: 2
+    
+    std::cout << "Minimal DFA structure:" << std::endl;
+    minimalDfa.print();
 }
 
 void testKleeneClosure()
@@ -90,6 +96,14 @@ void testKleeneClosure()
 
     std::cout << "DFA structure:" << std::endl;
     dfa.print();
+
+    auto minimalDfa = converter.getMinimalDfa();
+    std::cout << "Minimal DFA: " << std::endl;
+    std::cout << "Minimal DFA States: " << minimalDfa.getStateCount() << std::endl;
+    // Expected: 1
+    
+    std::cout << "Minimal DFA structure:" << std::endl;
+    minimalDfa.print();
 }
 
 void testPositiveClosure()
@@ -114,6 +128,14 @@ void testPositiveClosure()
 
     std::cout << "DFA structure:" << std::endl;
     dfa.print();
+
+    auto minimalDfa = converter.getMinimalDfa();
+    std::cout << "Minimal DFA: " << std::endl;
+    std::cout << "Minimal DFA States: " << minimalDfa.getStateCount() << std::endl;
+    // Expected: 1
+    
+    std::cout << "Minimal DFA structure:" << std::endl;
+    minimalDfa.print();
 }
 
 void testComplexExpression()
@@ -142,7 +164,6 @@ void testComplexExpression()
     // Concatenate
     nfa_a % nfa_c; // (a|b)*c
 
-    std::cout << "Final states: " << nfa_a.getStateCount() << std::endl;
     std::cout << "NFA structure:" << std::endl;
     nfa_a.print();
 
@@ -155,6 +176,14 @@ void testComplexExpression()
     
     std::cout << "DFA structure:" << std::endl;
     dfa.print();
+
+    auto minimalDfa = converter.getMinimalDfa();
+    std::cout << "Minimal DFA: " << std::endl;
+    std::cout << "Minimal DFA States: " << minimalDfa.getStateCount() << std::endl;
+    // Expected: 2
+    
+    std::cout << "Minimal DFA structure:" << std::endl;
+    minimalDfa.print();
 }
 
 int main()
