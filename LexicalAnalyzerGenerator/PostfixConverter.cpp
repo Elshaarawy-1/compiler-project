@@ -53,10 +53,10 @@ public:
      *
      * Operator precedence (lowest to highest):
      * - Parentheses: ), (
-     * - Alternation: |
-     * - Modulo: %
-     * - Addition: +
-     * - Multiplication: *
+     * - Union: |
+     * - Concatenation: %
+     * - Positive Closure: +
+     * - Kleene Closure: *
      * - Subtraction: -
      */
     PostfixConverter()
