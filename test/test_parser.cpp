@@ -20,6 +20,12 @@ void testParserBasic()
 
     std::cout << "\nComplete NFA structure:" << std::endl;
     completeNfa.print();
+
+    DFA minimalDfa = parser.generateDfa(completeNfa);
+
+    std::cout << "Minimal DFA States: " << minimalDfa.getStateCount() << std::endl;
+    std::cout << "\nComplete Minimal DFA:" << std::endl;
+    minimalDfa.print();
 }
 
 int main()

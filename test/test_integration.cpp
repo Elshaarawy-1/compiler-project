@@ -31,6 +31,13 @@ int main()
     std::cout << "\nNFA Structure:" << std::endl;
     nfa.print();
 
+    DFA dfa = parser.generateDfa(nfa);
+    
+    std::cout << "Minimal DFA States: " << dfa.getStateCount() << std::endl;
+
+    std::cout << "\nMinimal DFA Structure:" << std::endl;
+    dfa.print();
+
     std::cout << "\nToken Priorities:" << std::endl;
     auto priorities = parser.getTokenPriorities();
     for (const auto &[token, priority] : priorities)
