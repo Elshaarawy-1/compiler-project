@@ -7,26 +7,55 @@
 #include <unordered_set>
 #include <algorithm>
 
+/**
+ * @class NfaToDfaConverter
+ * @brief Converts NFA to DFA and generates optimized DFA
+ * 
+ * This class manages the conversion from NFA to DFA
+ * and then to a minimal DFA. It handles state transitions for 
+ * DFA states, taken as an instance of a FiniteAutomaton.
+ */
 class NfaToDfaConverter
 {
 private:
+    // Input NFA
     NFA nfa_;
+    
+    // Output DFA and Optimized DFA
     DFA dfa_;
     DFA minimalDfa_;
+    
+    // NFA Combined Start State
     std::unordered_set<std::shared_ptr<State>> startState_;
+    // DFA states after being renamed (either with id + accepting state or id only)
     std::vector<std::shared_ptr<State>> states_;
 
 public:
-    NfaToDfaConverter(const NFA input_nfa) : nfa_(input_nfa)
+    /**
+     * @brief Initializes a converter instance with a given NFA
+     * and generates the corrsponding DFA.
+     * @param inputNfa NFA to be converted
+     */
+    NfaToDfaConverter(const NFA inputNfa) : nfa_(inputNfa)
     {
         convertNfaToDfa();
     }
 
+    /**
+     * @brief Returns the Generated DFA
+     * 
+     * @return DFA corresponding to the input NFA
+     */
     DFA getDfa()
     {
         return dfa_;
     }
     
+    /**
+     * @brief Optimizes DFA
+     * 
+     * @return Minimized DFA
+     */
     DFA getMinimalDfa()
     {
         minimizeDfa();
@@ -35,6 +64,12 @@ public:
 
 
 private:
+    /**
+     * @brief Converts NFA to DFA, by first identifying
+     * the start state, then process all inputs starting
+     * with the starting state.
+     * Gets all reachable states from start
+     */
     void convertNfaToDfa()
     {
         getStartState();
@@ -44,6 +79,10 @@ private:
         createDfa(inputs);      
     }
 
+    /**
+     * @brief Gets the combined NFA start state with
+     * its epsilon closure.
+     */
     void getStartState()
     {
         auto startStates = nfa_.getStartStates();
@@ -54,6 +93,12 @@ private:
         }
     }
 
+    /**
+     * @brief Traverses all reachable states, including
+     * epsilon ones to get all possible inputs.
+     * 
+     * @return a set of all possible inputs for the DFA
+     */
     std::unordered_set<char> getAllInputs()
     {
         std::unordered_set<char> inputs;
@@ -89,6 +134,13 @@ private:
         return inputs;
     }
 
+    /**
+     * @brief Creates the DFA using Subset Construction.
+     * @paragraph Starting with the epsilon closure (E-c) of startState
+     * it traverses all possible E-c sets of states on all inputs, then 
+     * stores the E-c sets of reachable states as a single (not set) DFA state.
+     * Each DFA state is denoted by an id + Accepting name or id only.
+     */
     void createDfa(std::unordered_set<char> inputs)
     {
         std::queue<std::unordered_set<std::shared_ptr<State>>> stateQueue;
@@ -103,6 +155,7 @@ private:
         dfa_.addStartState(s);
         states_.push_back(s);
         
+        // Start is same as End if Accepting
         if(isAccepting(startState_))
             dfa_.addEndState(s);
         
@@ -128,6 +181,7 @@ private:
                     transitionedStates.insert(s.begin(), s.end());
                 }
 
+                // Skip if no transitions, to avoid having an empty set
                 if(transitionedStates.empty())
                     continue;
 
@@ -141,7 +195,8 @@ private:
 
                 // Check whether the state exists or not 
                 std::shared_ptr<State> newDfaState;
-    
+                
+                // New State
                 if(std::find(visited.begin(), visited.end(), epsilonAddedStates) == visited.end())
                 {
                     stateQueue.push(epsilonAddedStates);
@@ -154,6 +209,7 @@ private:
                     if(isAccepting(epsilonAddedStates))
                         dfa_.addEndState(newDfaState);
                 }
+                // Existing State
                 else
                 {
                     std::string newStateName = getStateName(std::find(visited.begin(), visited.end(), epsilonAddedStates) - visited.begin(), epsilonAddedStates);
@@ -164,6 +220,13 @@ private:
         }
     }
 
+    /**
+     * @brief Finds a DFA state in states_ by its name
+     * @param stateName name of the state to find, can be either id
+     * or id + name of accepting
+     * 
+     * @return The state if found, else nullptr
+     */
     std::shared_ptr<State> findStateByName(std::string stateName)
     {
         for(auto s : states_)
@@ -176,6 +239,12 @@ private:
         return nullptr;
     }
 
+    /**
+     * @brief Checks whether a set of states is accepting (end)
+     * @param s a set of NFA states, representing a single DFA state
+     * 
+     * @return true if one or more NFA states are accepting
+     */
     bool isAccepting(std::unordered_set<std::shared_ptr<State>> s)
     {
         bool accepting = false;
@@ -186,6 +255,11 @@ private:
         return accepting;
     }
     
+    /**
+     * @brief Genrates the name of the state
+     * 
+     * @return State name, that is either id or id + accepting name
+     */
     std::string getStateName(int id, std::unordered_set<std::shared_ptr<State>> s)
     {
         if(!isAccepting(s)) return std::to_string(id);
@@ -207,6 +281,9 @@ private:
         return name;
     }
 
+    /**
+     * @brief Optimizes the DFA using HopCroft's Algorithm
+     */
     void minimizeDfa()
     {
         minimalDfa_ = dfa_;

@@ -10,7 +10,7 @@
  * @class DFA
  * @brief Represents a Deterministic Finite Automaton with regex operations
  *
- * This class provides a high-level interface for building and manipulating DFAs.
+ * This class provides a high-level interface for DFAs.
  */
 class DFA
 {
