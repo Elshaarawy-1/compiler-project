@@ -96,7 +96,7 @@ public:
      */
     DFA generateDfa(NFA nfa)
     {
-        NfaToDfaConverter converter(nfa);
+        NfaToDfaConverter converter(nfa, tokenPriorities_);
 
         return converter.getMinimalDfa();
     }
