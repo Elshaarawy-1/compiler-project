@@ -35,11 +35,11 @@ public:
         return *this;
     }
 
-    void print() const
+    void print(const std::string& filename = "automaton_output.txt") const
     {
-        automaton_.printAutomaton();
+        automaton_.printAutomaton(filename);
     }
-
+    
     int getStateCount() const
     {
         return automaton_.getStateCount();
