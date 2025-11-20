@@ -8,7 +8,7 @@
 #include "LexicalAnalyzerGenerator/LexicalParser.cpp"
 
 // Helper macro for timing
-#define START_TIMER auto start = std::chrono::high_resolution_clock::now();
+#define START_TIMER start = std::chrono::high_resolution_clock::now();
 #define END_TIMER(stage_name) \
     { \
         auto end = std::chrono::high_resolution_clock::now(); \
@@ -17,6 +17,7 @@
     }
 
 int main() {
+    std::chrono::high_resolution_clock::time_point start;
     LexicalParser parser;
 
     START_TIMER

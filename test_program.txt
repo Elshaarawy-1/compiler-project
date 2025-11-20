@@ -1,1 +1,5 @@
-int sum , count , pass , mnt
+int sum , count , pass , mnt; while (pass != 10)
+{
+    sum = sum + count ; pass = pass + 1 ;  
+    mnt = sum / pass ;
+}
