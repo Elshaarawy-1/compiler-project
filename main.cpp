@@ -27,6 +27,7 @@ int main() {
     START_TIMER
     DFA minimalDfa = parser.generateDfa(nfa);
     END_TIMER("DFA Generation + Minimization")
+    minimalDfa.print();
 
     START_TIMER
     LexicalAnalyzer analyzer(minimalDfa);

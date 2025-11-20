@@ -10,6 +10,7 @@
 #include <queue>
 #include <vector>
 #include <iostream>
+#include <fstream>
 
 class State : public std::enable_shared_from_this<State>
 {
