@@ -218,8 +218,15 @@ public:
         return static_cast<int>(visited.size());
     }
 
-    void printAutomaton() const
+    void printAutomaton(const std::string& filename = "automaton_output.txt") const
     {
+        std::ofstream outFile(filename);
+        if (!outFile.is_open())
+        {
+            std::cerr << "Error: Could not open file " << filename << " for writing" << std::endl;
+            return;
+        }
+    
         std::unordered_map<std::shared_ptr<State>, int> stateIds;
         std::queue<std::shared_ptr<State>> stateQueue;
         std::vector<std::shared_ptr<State>> acceptingStates;
@@ -255,7 +262,7 @@ public:
                     stateIds[epsilonState] = idCounter++;
                     stateQueue.push(epsilonState);
                 }
-                std::cout << currentId << " " << stateIds[epsilonState] << " ep" << std::endl;
+                outFile << currentId << " " << stateIds[epsilonState] << " ep" << std::endl;
             }
 
             // Print regular transitions
@@ -268,15 +275,18 @@ public:
                         stateIds[nextState] = idCounter++;
                         stateQueue.push(nextState);
                     }
-                    std::cout << currentId << " " << stateIds[nextState] << " " << input << std::endl;
+                    outFile << currentId << " " << stateIds[nextState] << " " << input << std::endl;
                 }
             }
         }
 
         // Print accepting states
-        std::cout << "Acceptance states:" << std::endl;
+        outFile << "Acceptance states:" << std::endl;
         for (const auto &state : acceptingStates)
-            std::cout << stateIds[state] << " " << state->getName() << std::endl;
+            outFile << stateIds[state] << " " << state->getName() << std::endl;
+    
+        outFile.close();
+        std::cout << "Automaton output saved to " << filename << std::endl;
     }
 };
 
