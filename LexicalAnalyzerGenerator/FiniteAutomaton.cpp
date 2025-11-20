@@ -251,7 +251,7 @@ public:
                     stateIds[epsilonState] = idCounter++;
                     stateQueue.push(epsilonState);
                 }
-                std::cout << currentId << " " << stateIds[epsilonState] << " e" << std::endl;
+                std::cout << currentId << " " << stateIds[epsilonState] << " ep" << std::endl;
             }
 
             // Print regular transitions

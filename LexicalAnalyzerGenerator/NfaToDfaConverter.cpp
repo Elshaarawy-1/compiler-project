@@ -7,6 +7,7 @@
 #include <unordered_set>
 #include <algorithm>
 #include <numeric>
+#include "utils/StringUtils.cpp"
 
 /**
  * @class NfaToDfaConverter
@@ -77,7 +78,7 @@ private:
         
         std::unordered_set<char> inputs = getAllInputs();
         
-        createDfa(inputs);      
+        createDfa(inputs);
     }
 
     /**
@@ -264,15 +265,15 @@ private:
     {
         if(!isAccepting(s)) return std::to_string(id);
 
-        std::string name = std::to_string(id);
+        std::string name = std::to_string(id) + " ";
         bool first = true;
 
         for (auto state : s)
         {
-            if(state->isAcceptingState())
+            if(state->isAcceptingState() && name.find(state->getName()) == std::string::npos)
             {
                 if(!first)
-                    name += "|";
+                    name += " | ";
 
                 name += state->getName();
                 first = false;
@@ -449,7 +450,7 @@ private:
         {
             set_idx += 1;
             
-            std::string minimialStateName = getStateName(set_idx, set_);
+            std::string minimialStateName = getMinimalStateName(set_idx, set_);
             auto minimalState = findStateByName(minimizedStates, minimialStateName);
             if(!minimalState)
             {
@@ -478,7 +479,7 @@ private:
                     transitionStateIdx = i;
                     break;
                 }
-                std::string transitionStateName = getStateName(transitionStateIdx, sets[transitionStateIdx]);
+                std::string transitionStateName = getMinimalStateName(transitionStateIdx, sets[transitionStateIdx]);
                 auto transitionState = findStateByName(minimizedStates, transitionStateName);
                 if(!transitionState)
                 {
@@ -500,6 +501,43 @@ private:
     }
 
     /**
+     * @brief Genrates the name of the Minimal state
+     * 
+     * @return State name, that is either id or id + accepting name
+     */
+    std::string getMinimalStateName(int id, std::set<std::shared_ptr<State>> s)
+    {
+        if(!isAccepting(s)) return std::to_string(id);
+
+        std::string name = std::to_string(id) + " ";
+        bool first = true;
+
+        for (auto state : s)
+        {
+            if(state->isAcceptingState())
+            {
+                int i = 0;
+                std::string stateName = state->getName(); 
+                while(stateName[i] <= '9' && stateName[i] >= '0') i += 1;
+
+                auto segments = StringUtils::split(stateName.substr(i + 1), " | ");
+                
+                for(auto segment : segments)
+                {
+                    if(name.find(segment) != std::string::npos) continue;
+
+                    if(!first)
+                        name += " | ";
+
+                    name += segment;
+                    first = false;
+                }
+            }
+        }
+        return name;
+    }
+
+    /**
      * @brief Finds the start state set Id, given its name
      * 
      * @return setId of the start state
@@ -516,6 +554,7 @@ private:
         }
         return -1;
     }
+
 
 };
 
