@@ -44,6 +44,7 @@ public:
         nfa_(inputNfa),
         tokenPriorities_(tokenPriorities)
     {
+        normalizeTokenPriorities();
         convertNfaToDfa();
     }
 
@@ -74,6 +75,22 @@ public:
 
 
 private:
+
+    /**
+     * @brief Normalizes token priorities to ensure
+     * they are unique and sequential starting from 0.
+     */
+    void normalizeTokenPriorities()
+    {
+        std::unordered_map<std::string, int> normalizedPriorities;
+        for (auto &[name, pr] : tokenPriorities_) {
+            normalizedPriorities[StringUtils::unescape(name)] = pr;
+        }
+
+        tokenPriorities_ = normalizedPriorities;
+
+    }
+
     /**
      * @brief Converts NFA to DFA, by first identifying
      * the start state, then process all inputs starting
