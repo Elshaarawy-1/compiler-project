@@ -122,6 +122,7 @@ public:
         while (i < stateName.length() && isdigit(stateName[i])) {
             i++;
         }
+        i++;
         return stateName.substr(i);
     }
 
