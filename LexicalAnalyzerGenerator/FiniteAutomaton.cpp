@@ -18,7 +18,9 @@ private:
     std::string name_;
     std::unordered_map<char, std::set<std::shared_ptr<State>>> transitions_;
     std::set<std::shared_ptr<State>> epsilonTransitions_;
-    std::set<std::shared_ptr<State>> epsilonClosure_;
+    std::unordered_set<std::shared_ptr<State>> epsilonClosure_;
+
+    bool calculatedEpsilonClosure_ = false;
 
 public:
     State() : isAccepted_(false) {}
@@ -36,6 +38,7 @@ public:
     void addEpsilonTransition(const std::shared_ptr<State> &nextState)
     {
         epsilonTransitions_.insert(nextState);
+        calculatedEpsilonClosure_ = false;
     }
 
     void makeAccepted()
@@ -77,15 +80,16 @@ public:
         return epsilonTransitions_;
     }
 
-    std::set<std::shared_ptr<State>> getEpsilonClosure()
+    std::unordered_set<std::shared_ptr<State>> getEpsilonClosure()
     {
-        calculateEpsilonClosure();
+        if (!calculatedEpsilonClosure_)
+            calculateEpsilonClosure();
         return shared_from_this()->epsilonClosure_;
     }
 
     void calculateEpsilonClosure()
     {
-        std::set<std::shared_ptr<State>> closure;
+        std::unordered_set<std::shared_ptr<State>> closure;
         std::stack<std::shared_ptr<State>> stateStack;
 
         stateStack.push(shared_from_this());
