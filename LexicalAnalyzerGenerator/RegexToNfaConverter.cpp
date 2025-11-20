@@ -119,22 +119,15 @@ private:
      */
     void expandDefinitions()
     {
-        for (auto &entry : postfixDefinitionsMap_)
+        for (auto entry : postfixDefinitionsMap_)
         {
             std::vector<std::string> tokens = tokenize(entry.second);
 
             for (const std::string &token : tokens)
-            {
                 if (isRegularDefinition(token))
-                {
-                    size_t position = entry.second.find(token);
-                    if (position != std::string::npos)
-                    {
-                        entry.second.replace(position, token.size(),
-                                             postfixDefinitionsMap_[token]);
-                    }
-                }
-            }
+                    entry.second = entry.second.replace(entry.second.find(token), token.size(), postfixDefinitionsMap_[token]);
+
+            postfixDefinitionsMap_[entry.first] = entry.second;
         }
     }
 
@@ -143,7 +136,7 @@ private:
      */
     void convertPostfixExpressionsToNfas()
     {
-        for (const auto &entry : postfixExpressionsMap_)
+        for (const auto entry : postfixExpressionsMap_)
         {
             NFA nfa = convertPostfixToNfa(entry.second);
             expressionToNfaMap_[entry.first] = nfa;
@@ -156,7 +149,7 @@ private:
      * @param nfa The NFA whose end states to name
      * @param name The name to assign to end states
      */
-    static void nameEndStates(const NFA &nfa, const std::string &name)
+    static void nameEndStates(NFA nfa, const std::string &name)
     {
         std::set<std::shared_ptr<State>> endStates = nfa.getEndStates();
         for (auto &endState : endStates)
@@ -178,7 +171,7 @@ private:
     {
         clearStack();
 
-        for (const std::string &token : tokenize(postfixExpression))
+        for (const std::string token : tokenize(postfixExpression))
         {
             if (isOperator(token))
                 performOperation(token);
@@ -258,9 +251,9 @@ private:
         }
     }
 
-    NFA convertDefinitionToNfa(const std::string &postfixDefinition)
+    NFA convertDefinitionToNfa(const std::string postfixDefinition)
     {
-        for (const std::string &token : tokenize(postfixDefinition))
+        for (const std::string token : tokenize(postfixDefinition))
         {
             if (isOperator(token))
                 performOperation(token);
@@ -287,7 +280,8 @@ private:
         if (isRegularDefinition(token))
         {
             NFA nfa = convertDefinitionToNfa(postfixDefinitionsMap_[token]);
-            nfaStack_.push(nfa);
+            // nfaStack_.push(nfa); WE SHOULDN't ADD THIS TO THE STACK FOR SOME REASON.
+            // GOD KNOWS WHY
         }
         else
         {
@@ -325,7 +319,7 @@ private:
         punctuationsNfa_ = convertTokenSequenceToNfa(punctuationsPostfix_);
     }
 
-    NFA convertTokenSequenceToNfa(const std::string &postfix)
+    NFA convertTokenSequenceToNfa(std::string &postfix)
     {
         std::vector<std::string> tokens = tokenize(postfix);
 
@@ -346,8 +340,12 @@ private:
         while (nfaStack_.size() > 1)
             performOperation("|");
 
-        NFA result = nfaStack_.top();
-        nfaStack_.pop();
+        NFA result;
+        if (nfaStack_.size() == 1)
+        {
+            result = nfaStack_.top();
+            nfaStack_.pop();
+        }
 
         return result;
     }
