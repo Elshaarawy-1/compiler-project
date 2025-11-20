@@ -39,6 +39,16 @@ public:
 
         return result;
     }
+
+    static std::string unescape(const std::string& s) {
+        std::string r;
+        for (int i = 0; i < s.size(); i++) {
+            if (s[i] == '\\' && i+1 < s.size()) continue;
+            r.push_back(s[i]);
+        }
+        return r;
+    }
+    
 };
 
 #endif // UTILS_H
