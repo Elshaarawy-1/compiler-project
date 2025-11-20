@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <numeric>
 #include "utils/StringUtils.cpp"
+#include <map>
 
 /**
  * @class NfaToDfaConverter
@@ -22,7 +23,8 @@ class NfaToDfaConverter
 private:
     // Input NFA
     NFA nfa_;
-    
+    std::unordered_map<std::string, int> tokenPriorities_;
+
     // Output DFA and Optimized DFA
     DFA dfa_;
     DFA minimalDfa_;
@@ -38,11 +40,17 @@ public:
      * and generates the corrsponding DFA.
      * @param inputNfa NFA to be converted
      */
-    NfaToDfaConverter(const NFA inputNfa) : nfa_(inputNfa)
+    NfaToDfaConverter(const NFA inputNfa, std::unordered_map<std::string, int> tokenPriorities): 
+        nfa_(inputNfa),
+        tokenPriorities_(tokenPriorities)
     {
         convertNfaToDfa();
     }
 
+    NfaToDfaConverter(const NFA inputNfa): nfa_(inputNfa)
+    {
+        convertNfaToDfa();
+    }
     /**
      * @brief Returns the Generated DFA
      * 
@@ -152,7 +160,7 @@ private:
         stateQueue.push(startState_);
         visited.push_back(startState_);
 
-        std::shared_ptr<State> s = std::make_shared<State>(getStateName(0, startState_), isAccepting(startState_));
+        std::shared_ptr<State> s = std::make_shared<State>(generateStateName(0, startState_), isAccepting(startState_));
         
         dfa_.addStartState(s);
         states_.push_back(s);
@@ -167,7 +175,7 @@ private:
             stateQueue.pop();
 
             // Find state in states_
-            std::string stateName = getStateName(std::find(visited.begin(), visited.end(), currentState) - visited.begin(), currentState);
+            std::string stateName = generateStateName(std::find(visited.begin(), visited.end(), currentState) - visited.begin(), currentState);
             auto currentDfaState = findStateByName(states_, stateName);
             
             // Process all inputs
@@ -202,7 +210,7 @@ private:
                 {
                     stateQueue.push(epsilonAddedStates);
                     visited.push_back(epsilonAddedStates);
-                    newDfaState = std::make_shared<State>(getStateName(visited.end() - visited.begin() - 1, epsilonAddedStates), isAccepting(epsilonAddedStates));
+                    newDfaState = std::make_shared<State>(generateStateName(visited.end() - visited.begin() - 1, epsilonAddedStates), isAccepting(epsilonAddedStates));
                     // Add to States
                     states_.push_back(newDfaState);
 
@@ -213,7 +221,7 @@ private:
                 // Existing State
                 else
                 {
-                    std::string newStateName = getStateName(std::find(visited.begin(), visited.end(), epsilonAddedStates) - visited.begin(), epsilonAddedStates);
+                    std::string newStateName = generateStateName(std::find(visited.begin(), visited.end(), epsilonAddedStates) - visited.begin(), epsilonAddedStates);
                     newDfaState = findStateByName(states_, newStateName);
                 }
                 currentDfaState->addTransition(input, newDfaState);
@@ -261,22 +269,23 @@ private:
      * 
      * @return State name, that is either id or id + accepting name
      */
-    std::string getStateName(int id, std::set<std::shared_ptr<State>> s)
+    std::string generateStateName(int id, std::set<std::shared_ptr<State>> s)
     {
         if(!isAccepting(s)) return std::to_string(id);
 
-        std::string name = std::to_string(id) + " ";
-        bool first = true;
-
+        std::string name;
+        
+        int max_priority = INT8_MAX;
         for (auto state : s)
         {
-            if(state->isAcceptingState() && name.find(state->getName()) == std::string::npos)
+            if(state->isAcceptingState() && tokenPriorities_.find(state->getName()) != tokenPriorities_.end())
             {
-                if(!first)
-                    name += " | ";
-
-                name += state->getName();
-                first = false;
+                int priority = tokenPriorities_[state->getName()];
+                if(priority < max_priority)
+                {
+                    max_priority = priority;
+                    name = std::to_string(id) + " " + state->getName();
+                }
             }
         }
         return name;
@@ -326,20 +335,29 @@ private:
      */
     std::vector<std::set<std::shared_ptr<State>>> getInitialSplit()
     {
-        std::vector<std::set<std::shared_ptr<State>>> sets(2), cleanedSet;
+        std::map<std::string, std::set<std::shared_ptr<State>>> sets;
+        std::vector<std::set<std::shared_ptr<State>>> cleanedSet;
+
         for(auto s : states_)
         {
-            if(s->isAcceptingState()) sets[1].insert(s);
-            else sets[0].insert(s);
+            sets[getAlphaString(s->getName())].insert(s);
         }
 
         for(auto s : sets){
-            if(s.empty()) continue;
-            cleanedSet.push_back(s);
+            if(s.second.empty()) continue;
+            cleanedSet.push_back(s.second);
         }
+
         return cleanedSet;
     }
 
+    std::string getAlphaString(std::string s)
+    {
+        int i = 0;
+        while(s[i] >= '0' && s[i] <= '9' || s[i] == ' ') i +=1;
+
+        return s.substr(i);
+    }
     /**
      * @brief Splits each set into a number of sets according to HopCroft Algorithm
      * For each state in a set, generate a string of sets ids for transitions on
@@ -450,7 +468,7 @@ private:
         {
             set_idx += 1;
             
-            std::string minimialStateName = getMinimalStateName(set_idx, set_);
+            std::string minimialStateName = generateMinimalStateName(set_idx, set_);
             auto minimalState = findStateByName(minimizedStates, minimialStateName);
             if(!minimalState)
             {
@@ -479,7 +497,7 @@ private:
                     transitionStateIdx = i;
                     break;
                 }
-                std::string transitionStateName = getMinimalStateName(transitionStateIdx, sets[transitionStateIdx]);
+                std::string transitionStateName = generateMinimalStateName(transitionStateIdx, sets[transitionStateIdx]);
                 auto transitionState = findStateByName(minimizedStates, transitionStateName);
                 if(!transitionState)
                 {
@@ -505,32 +523,23 @@ private:
      * 
      * @return State name, that is either id or id + accepting name
      */
-    std::string getMinimalStateName(int id, std::set<std::shared_ptr<State>> s)
+    std::string generateMinimalStateName(int id, std::set<std::shared_ptr<State>> s)
     {
         if(!isAccepting(s)) return std::to_string(id);
 
-        std::string name = std::to_string(id) + " ";
-        bool first = true;
+        std::string name;
 
+        int max_priority = INT8_MAX;
         for (auto state : s)
         {
             if(state->isAcceptingState())
             {
-                int i = 0;
-                std::string stateName = state->getName(); 
-                while(stateName[i] <= '9' && stateName[i] >= '0') i += 1;
-
-                auto segments = StringUtils::split(stateName.substr(i + 1), " | ");
-                
-                for(auto segment : segments)
+                std::string stateName = getAlphaString(state->getName());
+                int priority = tokenPriorities_[stateName];
+                if(priority < max_priority)
                 {
-                    if(name.find(segment) != std::string::npos) continue;
-
-                    if(!first)
-                        name += " | ";
-
-                    name += segment;
-                    first = false;
+                    max_priority = priority;
+                    name = std::to_string(id) + " " + stateName;
                 }
             }
         }
