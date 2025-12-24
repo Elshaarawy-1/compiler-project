@@ -17,3 +17,7 @@ add_executable(test_utils test/test_utils.cpp)
 add_executable(test_parser test/test_parser.cpp)
 add_executable(test_integration test/test_integration.cpp)
 add_executable(test_dfa_converter test/test_dfa_converter.cpp)
+
+# New Parser Generator tests
+add_executable(test_predictive_parser test/test_predictive_parser.cpp)
+add_executable(test_parser_engine test/test_parser_engine.cpp)

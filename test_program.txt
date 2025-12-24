@@ -1,5 +1,9 @@
-int sum , count , pass , mnt; while (pass != 10)
+int x;
+x = 5;
+if (x > 2)
 {
-    sum = sum + count ; pass = pass + 1 ;  
-    mnt = sum / pass ;
+x = 0;
+}
+else {
+x = 1;
 }
