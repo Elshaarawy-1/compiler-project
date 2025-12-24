@@ -6,8 +6,15 @@
 #include "model/SymbolTable.cpp"
 #include <fstream>
 #include <vector>
+#include <functional>
 
-
+/**
+ * @brief Lexical Analyzer that tokenizes input programs
+ * 
+ * This class can operate in two modes:
+ * 1. Batch mode: analyze() tokenizes entire file at once
+ * 2. On-demand mode: getNextToken() returns tokens one at a time (for parser integration)
+ */
 class LexicalAnalyzer {
 
 private:
@@ -17,11 +24,92 @@ private:
     int currentPos_;
     int lineNumber_;
     std::vector<Token> tokens_;
+    bool endOfInput_;
 
 public:
     LexicalAnalyzer(const DFA& dfa) 
-        : minimalDfa_(dfa), currentPos_(0), lineNumber_(1) {}
+        : minimalDfa_(dfa), currentPos_(0), lineNumber_(1), endOfInput_(false) {}
 
+    /**
+     * @brief Loads input from a file for tokenization
+     * @param inputFile Path to the input file
+     */
+    void loadInput(const std::string& inputFile) {
+        std::ifstream file(inputFile);
+        if (!file) {
+            throw std::runtime_error("Cannot open input file: " + inputFile);
+        }
+        inputBuffer_ = std::string((std::istreambuf_iterator<char>(file)),
+                                   std::istreambuf_iterator<char>());
+        currentPos_ = 0;
+        lineNumber_ = 1;
+        endOfInput_ = false;
+        tokens_.clear();
+    }
+
+    /**
+     * @brief Loads input from a string for tokenization
+     * @param input The input string to tokenize
+     */
+    void loadInputString(const std::string& input) {
+        inputBuffer_ = input;
+        currentPos_ = 0;
+        lineNumber_ = 1;
+        endOfInput_ = false;
+        tokens_.clear();
+    }
+
+    /**
+     * @brief Gets the next token from the input (on-demand mode)
+     * @return The next token, or a token with type "$" at end of input
+     * 
+     * This method is designed for integration with the parser.
+     * It returns tokens one at a time as requested.
+     */
+    Token getNextToken() {
+        skipWhitespace();
+        
+        if (currentPos_ >= inputBuffer_.length()) {
+            endOfInput_ = true;
+            return Token("$", "$", lineNumber_);
+        }
+        
+        Token token = scanNextToken();
+        
+        if (token.getType() == "ERROR") {
+            handleError(token);
+            // Continue scanning - return the error token and let caller decide
+        } else {
+            // If it's an identifier, add to symbol table
+            if (token.getType() == "id") {
+                symbolTable_.insert(token);
+            }
+        }
+        
+        return token;
+    }
+
+    /**
+     * @brief Checks if end of input has been reached
+     */
+    bool isEndOfInput() const {
+        return endOfInput_;
+    }
+
+    /**
+     * @brief Creates a token provider function for use with ParserEngine
+     * @return A function that returns the next token when called
+     */
+    std::function<Token()> createTokenProvider() {
+        return [this]() -> Token {
+            return this->getNextToken();
+        };
+    }
+
+    /**
+     * @brief Analyzes the entire input file (batch mode)
+     * @param inputFile Path to the input file
+     */
     void analyze(const std::string& inputFile) {
         loadInput(inputFile);
         
@@ -30,7 +118,7 @@ public:
             
             if (currentPos_ >= inputBuffer_.length()) break;
             
-            Token token = getNextToken();
+            Token token = scanNextToken();
             
             if (token.getType() == "ERROR") {
                 handleError(token);
@@ -45,13 +133,13 @@ public:
         }
     }
 
-    void loadInput(const std::string& filename) {
-        std::ifstream file(filename);
-        if (!file) {
-            throw std::runtime_error("Cannot open input file");
-        }
-        inputBuffer_ = std::string((std::istreambuf_iterator<char>(file)),
-                                   std::istreambuf_iterator<char>());
+    /**
+     * @brief Resets the analyzer to the beginning of the input
+     */
+    void reset() {
+        currentPos_ = 0;
+        lineNumber_ = 1;
+        endOfInput_ = false;
     }
 
     void skipWhitespace() {
@@ -64,7 +152,10 @@ public:
         }
     }
 
-    Token getNextToken() {
+    /**
+     * @brief Scans and returns the next token without error handling
+     */
+    Token scanNextToken() {
         std::string lexeme = "";
         auto startStates = minimalDfa_.getStartStates();
         if (startStates.empty()) {
@@ -102,7 +193,7 @@ public:
             currentPos_ = lastAcceptingPos;
             
             if (lastAcceptingType == "id" && isKeyword(lexeme)) {
-                lastAcceptingType = "keyword";
+                lastAcceptingType = lexeme; // Use the keyword itself as the type
             }
             
             return Token(lastAcceptingType, lexeme, lineNumber_);
@@ -112,7 +203,7 @@ public:
     }
 
     void handleError(const Token& errorToken) {
-        std::cerr << "Error at line " << lineNumber_ 
+        std::cerr << "Lexical Error at line " << lineNumber_ 
                   << ": Unexpected character '" << errorToken.getLexeme() << "'\n";
         // Continue scanning (panic mode recovery)
     }
@@ -122,7 +213,9 @@ public:
         while (i < stateName.length() && isdigit(stateName[i])) {
             i++;
         }
-        i++;
+        if (i < stateName.length() && stateName[i] == ' ') {
+            i++;
+        }
         return stateName.substr(i);
     }
 
@@ -136,15 +229,25 @@ public:
     void printTokens(const std::string& outputFile) {
         std::ofstream out(outputFile);
         for (const auto& token : tokens_) {
-            // out << token.toString() << "\n";
             out << token.getType() << "\n";
         }
+    }
+
+    const std::vector<Token>& getTokens() const {
+        return tokens_;
     }
     
     void printSymbolTable() {
         symbolTable_.print();
     }
 
+    const SymbolTable& getSymbolTable() const {
+        return symbolTable_;
+    }
+
+    int getCurrentLine() const {
+        return lineNumber_;
+    }
 };
 
 #endif
