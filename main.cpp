@@ -8,8 +8,10 @@
 #include "LexicalAnalyzerGenerator/LexicalParser.cpp"
 
 #include "ParserGenerator/GrammarParser.cpp"
-#include "ParserGenerator/PredictiveParser.cpp"
+// #include "ParserGenerator/PredictiveParser.cpp"
 #include "ParserGenerator/ParserEngine.cpp"
+#include "ParserGenerator/ParsingTable.cpp"
+#include "ParserGenerator/LL1Parser.cpp"
 
 using namespace std;
 
@@ -22,6 +24,46 @@ using namespace std;
         std::cout << "[TIME] " << stage_name << ": " << duration << " ms\n";                        \
     }
 
+unordered_map<string, vector<vector<string>>> processRHS(const unordered_map<string, vector<string>> &productions)
+{
+    unordered_map<string, vector<vector<string>>> processedRules;
+
+    // Helper lambda to remove single quotes from terminal strings
+    auto removeQuotes = [](const string &token) -> string
+    {
+        if (token.size() >= 3 && token.front() == '\'' && token.back() == '\'')
+        {
+            return token.substr(1, token.size() - 2); // Remove the quotes
+        }
+        return token; // Return as is if no quotes
+    };
+
+    // Process each production rule
+    for (const auto &[nonTerminal, rhsList] : productions)
+    {
+        vector<vector<string>> processedRHS;
+
+        for (const auto &rhs : rhsList)
+        {
+            vector<string> rhsTokens;
+            istringstream iss(rhs);
+            string token;
+
+            // Split RHS into tokens and remove quotes from terminal tokens
+            while (iss >> token)
+            {
+                rhsTokens.push_back(removeQuotes(token)); // Add the processed token
+            }
+
+            processedRHS.push_back(rhsTokens); // Add the processed RHS to the list
+        }
+
+        processedRules[nonTerminal] = processedRHS; // Store processed RHS for the current non-terminal
+    }
+
+    return processedRules;
+}
+
 int main(int argc, char *argv[])
 {
     std::chrono::high_resolution_clock::time_point start;
@@ -33,10 +75,14 @@ int main(int argc, char *argv[])
     std::string outputFile = "output_derivation.txt";
 
     // Parse command line arguments if provided
-    if (argc >= 2) lexicalRulesFile = argv[1];
-    if (argc >= 3) grammarFile = argv[2];
-    if (argc >= 4) programFile = argv[3];
-    if (argc >= 5) outputFile = argv[4];
+    if (argc >= 2)
+        lexicalRulesFile = argv[1];
+    if (argc >= 3)
+        grammarFile = argv[2];
+    if (argc >= 4)
+        programFile = argv[3];
+    if (argc >= 5)
+        outputFile = argv[4];
 
     std::cout << "========================================\n";
     std::cout << "  Compiler Project - Phase 2\n";
@@ -60,84 +106,116 @@ int main(int argc, char *argv[])
 
         std::cout << "DFA States: " << minimalDfa.getStateCount() << "\n\n";
 
-        // ============================================
-        // Phase 2: Parser Generation
-        // ============================================
-        std::cout << "--- Phase 2: Parser Generation ---\n";
-
-        // Step 1 & 2: Parse grammar and compute FIRST/FOLLOW sets
-        START_TIMER
         GrammarParser grammarParser;
         grammarParser.preprocess(grammarFile);
-        END_TIMER("Grammar Preprocessing (Left Recursion/Factoring Elimination)")
+        string start = grammarParser.getStartSymbol();
+        unordered_map<string, vector<string>> productions = grammarParser.getPreprocessedProductions();
 
-        std::string startSymbol = grammarParser.getStartSymbol();
-        auto productions = grammarParser.getPreprocessedProductions();
+        std::cout << "\nOSOS's Productions:\n";
+        std::cout << "-----------------\n";
+        for (const auto &[lhs, rhsOptions] : productions)
+        {
+            for (const auto &rhs : rhsOptions)
+            {
+                std::cout << lhs << " = ";
+                for (size_t i = 0; i < rhs.size(); ++i)
+                {
+                    std::cout << rhs[i];
+                    if (i < rhs.size() - 1)
+                        std::cout << " ";
+                }
+                std::cout << "\n";
+            }
+        }
+
+        vector<string> non_terminals;
+        for (auto const &x : productions)
+        {
+            non_terminals.push_back(x.first);
+        }
+
         auto [processed, nonTerminals] = grammarParser.convertProductionsToTokens(productions);
 
-        std::cout << "Start Symbol: " << startSymbol << "\n";
-        std::cout << "Non-terminals: " << nonTerminals.size() << "\n";
-
-        START_TIMER
-        PredictiveParser predictiveParser(processed, nonTerminals);
-        predictiveParser.computeFirstSets();
-        predictiveParser.computeFollowSets(startSymbol);
-        END_TIMER("FIRST/FOLLOW Set Computation")
-
-        // Print FIRST and FOLLOW sets
-        predictiveParser.printFirstAndFollowSets();
-
-        // Step 3: Build parsing table
-        START_TIMER
-        bool isLL1 = predictiveParser.buildParsingTable();
-        END_TIMER("Parsing Table Construction")
-
-        if (!isLL1)
+        std::cout << "\n\nNon-terminals: ";
+        for (const auto &nonTerm : nonTerminals)
         {
-            std::cout << "\n*** WARNING: Grammar is NOT LL(1) ***\n";
-            std::cout << "Conflicts detected:\n";
-            for (const auto &conflict : predictiveParser.getConflicts())
+            std::cout << nonTerm.toString() << " ";
+        }
+        std::cout << "\n";
+
+        std::cout << "\nParsed Productions:\n";
+        std::cout << "-----------------\n";
+        for (const auto &[lhs, rhsOptions] : processed)
+        {
+            for (const auto &rhs : rhsOptions)
             {
-                std::cout << "  " << conflict << "\n";
+                std::cout << lhs.toString() << " = ";
+                for (size_t i = 0; i < rhs.size(); ++i)
+                {
+                    std::cout << rhs[i].toString();
+                    if (i < rhs.size() - 1)
+                        std::cout << " ";
+                }
+                std::cout << "\n";
             }
-            std::cout << "\nParser may not work correctly with this grammar.\n";
         }
-        else
+
+        PredictiveParser firstFollowConstructor = PredictiveParser(processed, nonTerminals);
+        firstFollowConstructor.computeFirstSets();
+        firstFollowConstructor.computeFollowSets(start);
+
+        auto f = firstFollowConstructor.getFirstSets();
+        auto f2 = firstFollowConstructor.getFollowSets();
+
+        firstFollowConstructor.printFirstAndFollowSets();
+
+        ParsingTable parser;
+        // construct production rules
+        unordered_map<string, vector<vector<string>>> productionRules = processRHS(productions);
+
+        map<string, map<string, vector<string>>> parsingTable =
+            parser.generateParsingTable(productionRules, firstFollowConstructor.getFirstSets(), firstFollowConstructor.getFollowSets());
+
+        cout << "Parsing Table:" << endl;
+        for (const auto &nonTerminalEntry : parsingTable)
         {
-            std::cout << "\n✓ Grammar is LL(1) - No conflicts detected\n";
+            string nonTerminal = nonTerminalEntry.first;
+            cout << "Non-Terminal: " << nonTerminal << endl;
+            for (const auto &terminalEntry : nonTerminalEntry.second)
+            {
+                string terminal = terminalEntry.first;
+                vector<string> production = terminalEntry.second;
+                cout << "  Terminal: " << terminal << " -> ";
+                for (const string &symbol : production)
+                {
+                    cout << symbol << " ";
+                }
+                cout << endl;
+            }
+            cout << endl;
         }
 
-        // ============================================
-        // Phase 2: Parsing
-        // ============================================
-        std::cout << "\n--- Parsing Program ---\n";
-        std::cout << "Input file: " << programFile << "\n\n";
-
-        // Step 4 & 5: Create lexical analyzer and link with parser
         LexicalAnalyzer lexicalAnalyzer(minimalDfa);
         lexicalAnalyzer.loadInput(programFile);
+        cout << "\nLexical Analysis Completed.\n";
 
-        // Step 6 & 7: Parse with error recovery and generate derivation
-        START_TIMER
-        ParserEngine parserEngine(predictiveParser);
-        auto result = parserEngine.parse(lexicalAnalyzer.createTokenProvider());
-        END_TIMER("Parsing")
+        std::shared_ptr<LexicalAnalyzer> lexicalParser_ = std::make_shared<LexicalAnalyzer>(lexicalAnalyzer);
 
-        // Print results
-        parserEngine.printResult();
+        LL1Parser ll1parser = LL1Parser(lexicalParser_, parsingTable, start);
 
-        // Write derivation to file
-        parserEngine.writeDerivationToFile(outputFile);
-        std::cout << "\nDerivation written to: " << outputFile << "\n";
-
-        // Print symbol table
-        lexicalAnalyzer.printSymbolTable();
-
-        std::cout << "\n========================================\n";
-        std::cout << "  Compilation " << (result.success ? "SUCCESSFUL" : "FAILED") << "\n";
-        std::cout << "========================================\n";
-
-        return result.success ? 0 : 1;
+        cout << "\n LL1 Parsing Completed.\n";
+        auto [derivations, output] = ll1parser.parse();
+        cout << "Derivations:" << endl;
+        for (const string &derivation : derivations)
+        {
+            cout << derivation << endl;
+        }
+        cout << "\nOutput:" << endl;
+        for (const auto &out : output)
+        {
+            cout << out.second << endl;
+        }
+        return 0;
     }
     catch (const std::exception &e)
     {
