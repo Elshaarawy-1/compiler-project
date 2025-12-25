@@ -59,7 +59,6 @@ public:
 
         while (!isParsingComplete(parseStack))
         {
-            std::cout << "Current Token: " << currentToken << "\n";
             std::string topSymbol = parseStack.top();
 
             if (isTerminal(topSymbol))
@@ -85,7 +84,6 @@ private:
     std::string fetchNextToken()
     {
         Token token = lexicalAnalyzer_->getNextToken();
-        std::cout << "Type: " << token.getType() << ", Lexeme: " << token.getLexeme() << "\n";
 
         return token.getType();
     }
