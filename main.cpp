@@ -73,36 +73,62 @@ int main(int argc, char *argv[])
     std::string grammarFile = "./input/java_cfg_org.txt";
     std::string programFile = "test_program.txt";
     std::string outputFile = "output_derivation.txt";
+    bool forceRegenerate = false;  // Flag to force DFA regeneration (default: use cache)
 
-    // Parse command line arguments if provided
-    if (argc >= 2)
-        lexicalRulesFile = argv[1];
-    if (argc >= 3)
-        grammarFile = argv[2];
-    if (argc >= 4)
-        programFile = argv[3];
-    if (argc >= 5)
-        outputFile = argv[4];
+    // Parse command line arguments
+    // Check for --force-regenerate flag first (can appear anywhere)
+    for (int i = 1; i < argc; ++i)
+    {
+        if (std::string(argv[i]) == "--force-regenerate" || std::string(argv[i]) == "-f")
+        {
+            forceRegenerate = true;
+        }
+    }
+
+    // Parse positional arguments (skip flags)
+    std::vector<std::string> positionalArgs;
+    for (int i = 1; i < argc; ++i)
+    {
+        std::string arg = argv[i];
+        if (arg != "--force-regenerate" && arg != "-f")
+        {
+            positionalArgs.push_back(arg);
+        }
+    }
+
+    if (positionalArgs.size() >= 1)
+        lexicalRulesFile = positionalArgs[0];
+    if (positionalArgs.size() >= 2)
+        grammarFile = positionalArgs[1];
+    if (positionalArgs.size() >= 3)
+        programFile = positionalArgs[2];
+    if (positionalArgs.size() >= 4)
+        outputFile = positionalArgs[3];
 
     std::cout << "========================================\n";
     std::cout << "  Compiler Project - Phase 2\n";
     std::cout << "========================================\n\n";
 
+    std::cout << "Configuration:\n";
+    std::cout << "  Lexical Rules: " << lexicalRulesFile << "\n";
+    std::cout << "  Grammar File:  " << grammarFile << "\n";
+    std::cout << "  Program File:  " << programFile << "\n";
+    std::cout << "  Output File:   " << outputFile << "\n";
+    std::cout << "  Force Regen:   " << (forceRegenerate ? "yes" : "no (using cache if available)") << "\n\n";
+
     try
     {
         // ============================================
-        // Phase 1: Lexical Analysis Setup
+        // Phase 1: Lexical Analysis Setup (with caching)
         // ============================================
         std::cout << "--- Phase 1: Lexical Analyzer Generation ---\n";
 
         START_TIMER
         LexicalParser lexicalParser;
-        NFA nfa = lexicalParser.parseRegexFile(lexicalRulesFile);
-        END_TIMER("NFA Construction")
-
-        START_TIMER
-        DFA minimalDfa = lexicalParser.generateDfa(nfa);
-        END_TIMER("DFA Minimization")
+        
+        // Use cached DFA if available, otherwise generate and cache
+        DFA minimalDfa = lexicalParser.generateDFAWithCache(lexicalRulesFile, forceRegenerate);
+        END_TIMER("DFA Generation (with cache)")
 
         std::cout << "DFA States: " << minimalDfa.getStateCount() << "\n\n";
 

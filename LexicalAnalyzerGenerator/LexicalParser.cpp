@@ -13,6 +13,7 @@
 #include "RegexToNfaConverter.cpp"
 #include "utils/StringUtils.cpp"
 #include "NfaToDfaConverter.cpp"
+#include "DFASerializer.cpp"
 
 /**
  * @class LexicalParser
@@ -26,6 +27,8 @@
  *
  * It converts all definitions and expressions to postfix notation,
  * then builds a combined NFA that recognizes all patterns.
+ * 
+ * Supports DFA caching for faster subsequent runs with the same rules.
  */
 class LexicalParser
 {
@@ -99,6 +102,67 @@ public:
         NfaToDfaConverter converter(nfa, tokenPriorities_);
 
         return converter.getMinimalDfa();
+    }
+
+    /**
+     * @brief Checks if a valid cached DFA exists for the given rules file
+     * @param rulesFile Path to the lexical rules file
+     * @return true if valid cache exists
+     */
+    bool hasCachedDFA(const std::string& rulesFile) const
+    {
+        return DFASerializer::hasCachedDFA(rulesFile);
+    }
+
+    /**
+     * @brief Loads a cached DFA from disk
+     * @param rulesFile Path to the lexical rules file
+     * @return The cached minimal DFA
+     */
+    DFA loadCachedDFA(const std::string& rulesFile)
+    {
+        DFA dfa = DFASerializer::loadDFA(rulesFile, tokenPriorities_);
+        return dfa;
+    }
+
+    /**
+     * @brief Saves a DFA to cache
+     * @param dfa The DFA to cache
+     * @param rulesFile Path to the lexical rules file
+     * @return true if save was successful
+     */
+    bool saveDFAToCache(const DFA& dfa, const std::string& rulesFile)
+    {
+        return DFASerializer::saveDFA(dfa, rulesFile, tokenPriorities_);
+    }
+
+    /**
+     * @brief Generates DFA with caching support - loads from cache if available, otherwise generates and caches
+     * @param rulesFile Path to the lexical rules file
+     * @param forceRegenerate If true, ignores cache and regenerates DFA
+     * @return Minimal DFA (either from cache or freshly generated)
+     */
+    DFA generateDFAWithCache(const std::string& rulesFile, bool forceRegenerate = false)
+    {
+        // Check cache first (unless force regenerate)
+        if (!forceRegenerate && hasCachedDFA(rulesFile))
+        {
+            std::cout << "[CACHE] Loading DFA from cache...\n";
+            return loadCachedDFA(rulesFile);
+        }
+
+        // Generate fresh DFA
+        std::cout << "[CACHE] No valid cache found, generating DFA...\n";
+        NFA nfa = parseRegexFile(rulesFile);
+        DFA minimalDfa = generateDfa(nfa);
+
+        // Save to cache for future runs
+        if (saveDFAToCache(minimalDfa, rulesFile))
+        {
+            std::cout << "[CACHE] DFA saved to cache: " << DFASerializer::getCacheFilePath(rulesFile) << "\n";
+        }
+
+        return minimalDfa;
     }
 
 private:
